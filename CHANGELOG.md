@@ -1,3 +1,8 @@
+## 5.0.1.1
+
+* Windows: Upgrade to win32 6.x and update credential storage for its breaking API changes.
+* Bump Dart SDK requirement to `3.10.0`.
+
 ## 5.0.1
 
 * Add option for iOS/MacOS to allow non-biometric authentication (`darwinBiometricOnly`) #101

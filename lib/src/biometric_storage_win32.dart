@@ -42,11 +42,11 @@ class Win32BiometricStoragePlugin extends BiometricStorage {
     String name,
     PromptInfo promptInfo,
   ) async {
-    final namePointer = TEXT(name);
+    final namePointer = name.toPcwstr();
     try {
-      final result = CredDelete(namePointer, CRED_TYPE_GENERIC, 0);
-      if (result != TRUE) {
-        final errorCode = GetLastError();
+      final result = CredDelete(namePointer, CRED_TYPE_GENERIC);
+      if (!result.value) {
+        final errorCode = result.error;
         if (errorCode == ERROR_NOT_FOUND) {
           _logger.fine('Unable to find credential of name $name');
         } else {
@@ -55,7 +55,7 @@ class Win32BiometricStoragePlugin extends BiometricStorage {
         return false;
       }
     } finally {
-      calloc.free(namePointer);
+      free(namePointer);
     }
     return true;
   }
@@ -67,30 +67,35 @@ class Win32BiometricStoragePlugin extends BiometricStorage {
   ) async {
     _logger.finer('read($name)');
     final credPointer = calloc<Pointer<CREDENTIAL>>();
-    final namePointer = TEXT(name);
+    final namePointer = name.toPcwstr();
     try {
-      if (CredRead(namePointer, CRED_TYPE_GENERIC, 0, credPointer) != TRUE) {
-        final errorCode = GetLastError();
+      final result = CredRead(namePointer, CRED_TYPE_GENERIC, credPointer);
+      if (!result.value) {
+        final errorCode = result.error;
         if (errorCode == ERROR_NOT_FOUND) {
           _logger.fine('Unable to find credential of name $name');
         } else {
           _logger.warning('Error: $errorCode ',
-              WindowsException(HRESULT_FROM_WIN32(errorCode)));
+              WindowsException(errorCode.toHRESULT()));
         }
         return null;
       }
       final cred = credPointer.value.ref;
-      final blob = cred.CredentialBlob.asTypedList(cred.CredentialBlobSize);
-
-      _logger.fine('CredFree()');
-      CredFree(credPointer.value);
-
-      return utf8.decode(blob);
+      try {
+        if (cred.CredentialBlobSize == 0) {
+          return '';
+        }
+        final blob = cred.CredentialBlob.asTypedList(cred.CredentialBlobSize);
+        return utf8.decode(blob);
+      } finally {
+        _logger.fine('CredFree()');
+        CredFree(credPointer.value);
+      }
     } finally {
       _logger.fine('free(credPointer)');
       calloc.free(credPointer);
       _logger.fine('free(namePointer)');
-      calloc.free(namePointer);
+      free(namePointer);
       _logger.fine('read($name) done.');
     }
   }
@@ -103,9 +108,11 @@ class Win32BiometricStoragePlugin extends BiometricStorage {
   ) async {
     _logger.fine('write()');
     final examplePassword = utf8.encode(content);
-    final blob = examplePassword.allocatePointer();
-    final namePointer = TEXT(name);
-    final userNamePointer = TEXT('flutter.biometric_storage');
+    final blob = examplePassword.isEmpty
+        ? nullptr.cast<Uint8>()
+        : examplePassword.toNative();
+    final namePointer = name.toPwstr();
+    final userNamePointer = 'flutter.biometric_storage'.toPwstr();
 
     final credential = calloc<CREDENTIAL>()
       ..ref.Type = CRED_TYPE_GENERIC
@@ -116,17 +123,19 @@ class Win32BiometricStoragePlugin extends BiometricStorage {
       ..ref.CredentialBlobSize = examplePassword.length;
     try {
       final result = CredWrite(credential, 0);
-      if (result != TRUE) {
-        final errorCode = GetLastError();
+      if (!result.value) {
+        final errorCode = result.error;
         throw BiometricStorageException(
             'Error writing credential $name ($result): $errorCode');
       }
     } finally {
       _logger.fine('free');
-      calloc.free(blob);
+      if (examplePassword.isNotEmpty) {
+        free(blob);
+      }
       calloc.free(credential);
-      calloc.free(namePointer);
-      calloc.free(userNamePointer);
+      free(namePointer);
+      free(userNamePointer);
       _logger.fine('free done');
     }
   }

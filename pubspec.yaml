@@ -6,7 +6,7 @@ version: 5.0.1
 homepage: https://github.com/authpass/biometric_storage/
 
 environment:
-  sdk: '>=3.2.0 <4.0.0'
+  sdk: '>=3.10.0 <4.0.0'
   flutter: ">=2.8.0"
 
 dependencies:
@@ -18,7 +18,7 @@ dependencies:
   plugin_platform_interface: ^2.0.0
 
   ffi: '>=1.0.0 <3.0.0'
-  win32: '>=2.0.0 <6.0.0'
+  win32: '>=6.0.0 <7.0.0'
 
 dev_dependencies:
   flutter_test:
